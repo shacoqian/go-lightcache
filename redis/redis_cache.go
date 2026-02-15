@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"go-lightcache/cache"
-	"go-lightcache/common"
 	"strings"
 	"time"
 
@@ -49,104 +48,96 @@ func NewWithContext(client *redis.Client, ctx context.Context) cache.ICache {
 
 // ==================== String 类型操作 ====================
 
-func (r *redisCache) Set(key string, value interface{}) error {
+func (r *redisCache) Set(key string, value interface{}) bool {
 	data, err := json.Marshal(value)
 	if err != nil {
-		return fmt.Errorf("marshal error: %w", err)
+		return false
 	}
-	return r.client.Set(r.ctx, key, data, 0).Err()
+	return r.client.Set(r.ctx, key, data, 0).Err() == nil
 }
 
-func (r *redisCache) SetEx(key string, value interface{}, seconds int) error {
+func (r *redisCache) SetEx(key string, value interface{}, expiration time.Duration) bool {
 	data, err := json.Marshal(value)
 	if err != nil {
-		return fmt.Errorf("marshal error: %w", err)
+		return false
 	}
 
-	var ttl time.Duration
-	if seconds > 0 {
-		ttl = time.Duration(seconds) * time.Second
+	if expiration <= 0 {
+		expiration = 0
+	} else if expiration < time.Millisecond {
+		expiration = time.Millisecond
 	}
 
-	return r.client.Set(r.ctx, key, data, ttl).Err()
+	return r.client.Set(r.ctx, key, data, expiration).Err() == nil
 }
 
-func (r *redisCache) Get(key string) (interface{}, error) {
+func (r *redisCache) Get(key string) (interface{}, bool) {
 	data, err := r.client.Get(r.ctx, key).Bytes()
-	if err == redis.Nil {
-		return nil, common.ErrKeyNotFound
-	}
 	if err != nil {
-		return nil, err
+		return nil, false
 	}
 
 	value, err := unmarshalWithNumber(data)
 	if err != nil {
-		return nil, err
+		return nil, false
 	}
 
-	return value, nil
+	return value, true
 }
 
 // ==================== Hash 类型操作（独立 Key 实现）====================
 
 // hashKey 生成 Hash 字段的独立 Redis key
-// 格式: "hashKey:field"
 func (r *redisCache) hashKey(key, field string) string {
 	return fmt.Sprintf("h:%s:%s", key, field)
 }
 
-func (r *redisCache) HSet(key, field string, value interface{}) error {
+func (r *redisCache) HSet(key, field string, value interface{}) bool {
 	data, err := json.Marshal(value)
 	if err != nil {
-		return fmt.Errorf("marshal error: %w", err)
+		return false
 	}
 
 	hashKey := r.hashKey(key, field)
-	return r.client.Set(r.ctx, hashKey, data, 0).Err()
+	return r.client.Set(r.ctx, hashKey, data, 0).Err() == nil
 }
 
-func (r *redisCache) HSetEx(key, field string, value interface{}, seconds int) error {
+func (r *redisCache) HSetEx(key, field string, value interface{}, expiration time.Duration) bool {
 	data, err := json.Marshal(value)
 	if err != nil {
-		return fmt.Errorf("marshal error: %w", err)
+		return false
 	}
 
 	hashKey := r.hashKey(key, field)
 
-	var ttl time.Duration
-	if seconds > 0 {
-		ttl = time.Duration(seconds) * time.Second
+	if expiration <= 0 {
+		expiration = 0
+	} else if expiration < time.Millisecond {
+		expiration = time.Millisecond
 	}
 
-	// Redis 会自动清理过期的 key，不需要手动清理
-	return r.client.Set(r.ctx, hashKey, data, ttl).Err()
+	return r.client.Set(r.ctx, hashKey, data, expiration).Err() == nil
 }
 
-func (r *redisCache) HGet(key, field string) (interface{}, error) {
+func (r *redisCache) HGet(key, field string) (interface{}, bool) {
 	hashKey := r.hashKey(key, field)
 
 	data, err := r.client.Get(r.ctx, hashKey).Bytes()
-	if err == redis.Nil {
-		// Redis 自动清理过期 key，返回 Nil 表示不存在或已过期
-		return nil, common.ErrFieldNotFound
-	}
 	if err != nil {
-		return nil, err
+		return nil, false
 	}
 
 	value, err := unmarshalWithNumber(data)
 	if err != nil {
-		return nil, err
+		return nil, false
 	}
 
-	return value, nil
+	return value, true
 }
 
-func (r *redisCache) HGetAll(key string) (map[string]interface{}, error) {
+func (r *redisCache) HGetAll(key string) (map[string]interface{}, bool) {
 	pattern := r.hashKey(key, "*")
 
-	// 使用 SCAN 而不是 KEYS（生产环境更安全，不会阻塞）
 	var cursor uint64
 	var keys []string
 
@@ -154,10 +145,9 @@ func (r *redisCache) HGetAll(key string) (map[string]interface{}, error) {
 		var scanKeys []string
 		var err error
 
-		// 每次扫描 100 个 key
 		scanKeys, cursor, err = r.client.Scan(r.ctx, cursor, pattern, 100).Result()
 		if err != nil {
-			return nil, fmt.Errorf("scan error: %w", err)
+			return nil, false
 		}
 
 		keys = append(keys, scanKeys...)
@@ -168,90 +158,76 @@ func (r *redisCache) HGetAll(key string) (map[string]interface{}, error) {
 	}
 
 	if len(keys) == 0 {
-		return nil, common.ErrKeyNotFound
+		return nil, false
 	}
 
-	// 批量获取所有字段的值
 	result := make(map[string]interface{})
 	prefix := "h:" + key + ":"
 
 	for _, fullKey := range keys {
-		// 提取 field 名称
 		field := strings.TrimPrefix(fullKey, prefix)
 
-		// 获取值（Redis 会自动跳过过期的 key）
 		data, err := r.client.Get(r.ctx, fullKey).Bytes()
-		if err == redis.Nil {
-			// 过期或不存在，跳过
-			continue
-		}
 		if err != nil {
-			// 其他错误，跳过（继续处理其他字段）
 			continue
 		}
 
 		value, err := unmarshalWithNumber(data)
 		if err != nil {
-			// 反序列化失败，跳过
 			continue
 		}
 
 		result[field] = value
 	}
 
-	// 如果所有字段都过期了，返回空 map 而不是错误
-	return result, nil
+	return result, true
 }
 
-func (r *redisCache) HDel(key string, fields ...string) (int, error) {
+func (r *redisCache) HDel(key string, fields ...string) (int, bool) {
 	if len(fields) == 0 {
-		return 0, nil
+		return 0, true
 	}
 
-	// 构建所有字段的完整 key
 	keys := make([]string, len(fields))
 	for i, field := range fields {
 		keys[i] = r.hashKey(key, field)
 	}
 
-	// 批量删除
 	deleted, err := r.client.Del(r.ctx, keys...).Result()
 	if err != nil {
-		return 0, err
+		return 0, false
 	}
 
-	return int(deleted), nil
+	return int(deleted), true
 }
 
-func (r *redisCache) HExists(key, field string) (bool, error) {
+func (r *redisCache) HExists(key, field string) bool {
 	hashKey := r.hashKey(key, field)
 
 	exists, err := r.client.Exists(r.ctx, hashKey).Result()
 	if err != nil {
-		return false, err
+		return false
 	}
 
-	return exists > 0, nil
+	return exists > 0
 }
 
-func (r *redisCache) HLen(key string) (int, error) {
+func (r *redisCache) HLen(key string) int {
 	pattern := r.hashKey(key, "*")
 
-	// 使用 SCAN 统计数量
 	var cursor uint64
 	count := 0
 
 	for {
 		keys, newCursor, err := r.client.Scan(r.ctx, cursor, pattern, 100).Result()
 		if err != nil {
-			return 0, fmt.Errorf("scan error: %w", err)
+			return 0
 		}
 
-		// 检查这些 key 是否真实存在（可能已过期）
 		if len(keys) > 0 {
 			existsCount, err := r.client.Exists(r.ctx, keys...).Result()
 			if err != nil {
-				return 0, err
+				return 0
 			}
 			count += int(existsCount)
 		}
@@ -262,36 +238,37 @@ func (r *redisCache) HLen(key string) (int, error) {
 		}
 	}
 
-	return count, nil
+	return count
 }
 
 // ==================== 通用操作 ====================
 
-func (r *redisCache) Del(keys ...string) (int, error) {
+func (r *redisCache) Del(keys ...string) int {
 	if len(keys) == 0 {
-		return 0, nil
+		return 0
 	}
 
-	// 删除 String 类型的 key
-	deleted, err := r.client.Del(r.ctx, keys...).Result()
-	if err != nil {
-		return 0, err
-	}
+	totalDeleted := 0
 
-	// 还需要删除 Hash 类型的字段（key:* 格式）
 	for _, key := range keys {
-		pattern := r.hashKey(key, "*")
+		// 删除 String key
+		if deleted, err := r.client.Del(r.ctx, key).Result(); err == nil {
+			totalDeleted += int(deleted)
+		}
 
+		// 删除 Hash 字段
+		pattern := r.hashKey(key, "*")
 		var cursor uint64
 		for {
 			hashKeys, newCursor, err := r.client.Scan(r.ctx, cursor, pattern, 100).Result()
 			if err != nil {
-				// 忽略错误，继续
 				break
 			}
 
 			if len(hashKeys) > 0 {
-				r.client.Del(r.ctx, hashKeys...)
+				if deleted, err := r.client.Del(r.ctx, hashKeys...).Result(); err == nil {
+					totalDeleted += int(deleted)
+				}
 			}
 
 			cursor = newCursor
@@ -301,36 +278,32 @@ func (r *redisCache) Del(keys ...string) (int, error) {
 		}
 	}
 
-	return int(deleted), nil
+	return totalDeleted
 }
 
-func (r *redisCache) Exists(key string) (bool, error) {
-	// 检查 String 类型
+func (r *redisCache) Exists(key string) bool {
 	exists, err := r.client.Exists(r.ctx, key).Result()
 	if err != nil {
-		return false, err
+		return false
 	}
 
 	if exists > 0 {
-		return true, nil
+		return true
 	}
 
-	// 检查 Hash 类型（是否有 key:* 的字段）
 	pattern := r.hashKey(key, "*")
 	keys, _, err := r.client.Scan(r.ctx, 0, pattern, 1).Result()
 	if err != nil {
-		return false, err
+		return false
 	}
 
-	return len(keys) > 0, nil
+	return len(keys) > 0
 }
 
-func (r *redisCache) Clear() error {
-	// 清空当前数据库
-	return r.client.FlushDB(r.ctx).Err()
+func (r *redisCache) Clear() {
+	r.client.FlushDB(r.ctx)
 }
 
-func (r *redisCache) Close() error {
-	// 关闭 Redis 连接
-	return r.client.Close()
+func (r *redisCache) Close() {
+	r.client.Close()
 }

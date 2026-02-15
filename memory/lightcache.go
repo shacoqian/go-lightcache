@@ -33,28 +33,27 @@ func NewDefault() cache.ICache {
 
 // ==================== String 类型操作 ====================
 
-func (c *lightCache) Set(key string, value interface{}) error {
+func (c *lightCache) Set(key string, value interface{}) bool {
 	c.cache.Set(key, value, gocache.NoExpiration)
-	return nil
+	return true
 }
 
-func (c *lightCache) SetEx(key string, value interface{}, seconds int) error {
-	var duration time.Duration
-	if seconds > 0 {
-		duration = time.Duration(seconds) * time.Second
-	} else {
-		duration = gocache.NoExpiration
+func (c *lightCache) SetEx(key string, value interface{}, expiration time.Duration) bool {
+	if expiration <= 0 {
+		expiration = gocache.NoExpiration
+	} else if expiration < time.Millisecond {
+		expiration = time.Millisecond
 	}
-	c.cache.Set(key, value, duration)
-	return nil
+	c.cache.Set(key, value, expiration)
+	return true
 }
 
-func (c *lightCache) Get(key string) (interface{}, error) {
+func (c *lightCache) Get(key string) (interface{}, bool) {
 	value, found := c.cache.Get(key)
 	if !found {
-		return nil, common.ErrKeyNotFound
+		return nil, false
 	}
-	return value, nil
+	return value, true
 }
 
 // ==================== Hash 类型操作 ====================
@@ -87,49 +86,46 @@ func (c *lightCache) removeHashIndex(key, field string) {
 	}
 }
 
-func (c *lightCache) HSet(key, field string, value interface{}) error {
+func (c *lightCache) HSet(key, field string, value interface{}) bool {
 	cacheKey := c.hashKey(key, field)
 	c.cache.Set(cacheKey, value, gocache.NoExpiration)
 	c.addHashIndex(key, field)
-	return nil
+	return true
 }
 
-func (c *lightCache) HSetEx(key, field string, value interface{}, seconds int) error {
+func (c *lightCache) HSetEx(key, field string, value interface{}, expiration time.Duration) bool {
 	cacheKey := c.hashKey(key, field)
 
-	var duration time.Duration
-	if seconds > 0 {
-		duration = time.Duration(seconds) * time.Second
-	} else {
-		duration = gocache.NoExpiration
+	if expiration <= 0 {
+		expiration = gocache.NoExpiration
+	} else if expiration < time.Millisecond {
+		expiration = time.Millisecond
 	}
 
-	c.cache.Set(cacheKey, value, duration)
+	c.cache.Set(cacheKey, value, expiration)
 	c.addHashIndex(key, field)
-	return nil
+	return true
 }
 
-func (c *lightCache) HGet(key, field string) (interface{}, error) {
+func (c *lightCache) HGet(key, field string) (interface{}, bool) {
 	cacheKey := c.hashKey(key, field)
 
 	value, found := c.cache.Get(cacheKey)
 	if !found {
-		// 条目可能已过期，清理索引
 		c.removeHashIndex(key, field)
-		return nil, common.ErrFieldNotFound
+		return nil, false
 	}
 
-	return value, nil
+	return value, true
 }
 
-func (c *lightCache) HGetAll(key string) (map[string]interface{}, error) {
+func (c *lightCache) HGetAll(key string) (map[string]interface{}, bool) {
 	c.mu.RLock()
 	fields, ok := c.hashIndex[key]
 	if !ok || len(fields) == 0 {
 		c.mu.RUnlock()
-		return nil, common.ErrKeyNotFound
+		return nil, false
 	}
-	// 复制 field 列表，避免持锁时间过长
 	fieldList := make([]string, 0, len(fields))
 	for f := range fields {
 		fieldList = append(fieldList, f)
@@ -148,7 +144,6 @@ func (c *lightCache) HGetAll(key string) (map[string]interface{}, error) {
 		}
 	}
 
-	// 清理已过期的索引
 	if len(expired) > 0 {
 		c.mu.Lock()
 		for _, field := range expired {
@@ -163,15 +158,15 @@ func (c *lightCache) HGetAll(key string) (map[string]interface{}, error) {
 	}
 
 	if len(result) == 0 {
-		return nil, common.ErrKeyNotFound
+		return nil, false
 	}
 
-	return result, nil
+	return result, true
 }
 
-func (c *lightCache) HDel(key string, fields ...string) (int, error) {
+func (c *lightCache) HDel(key string, fields ...string) (int, bool) {
 	if len(fields) == 0 {
-		return 0, nil
+		return 0, true
 	}
 
 	deleted := 0
@@ -194,34 +189,31 @@ func (c *lightCache) HDel(key string, fields ...string) (int, error) {
 		delete(c.hashIndex, key)
 	}
 
-	return deleted, nil
+	return deleted, true
 }
 
-func (c *lightCache) HExists(key, field string) (bool, error) {
+func (c *lightCache) HExists(key, field string) bool {
 	cacheKey := c.hashKey(key, field)
 	_, found := c.cache.Get(cacheKey)
 	if !found {
-		// 可能已过期，清理索引
 		c.removeHashIndex(key, field)
 	}
-	return found, nil
+	return found
 }
 
-func (c *lightCache) HLen(key string) (int, error) {
+func (c *lightCache) HLen(key string) int {
 	c.mu.RLock()
 	fields, ok := c.hashIndex[key]
 	if !ok {
 		c.mu.RUnlock()
-		return 0, nil
+		return 0
 	}
-	// 复制 field 列表
 	fieldList := make([]string, 0, len(fields))
 	for f := range fields {
 		fieldList = append(fieldList, f)
 	}
 	c.mu.RUnlock()
 
-	// 检查是否有过期条目，同时计数有效条目
 	count := 0
 	var expired []string
 	for _, field := range fieldList {
@@ -233,7 +225,6 @@ func (c *lightCache) HLen(key string) (int, error) {
 		}
 	}
 
-	// 清理过期索引
 	if len(expired) > 0 {
 		c.mu.Lock()
 		for _, field := range expired {
@@ -247,24 +238,22 @@ func (c *lightCache) HLen(key string) (int, error) {
 		c.mu.Unlock()
 	}
 
-	return count, nil
+	return count
 }
 
 // ==================== 通用操作 ====================
 
-func (c *lightCache) Del(keys ...string) (int, error) {
+func (c *lightCache) Del(keys ...string) int {
 	deleted := 0
 
 	for _, key := range keys {
 		found := false
 
-		// 删除 String 类型的 key
 		if _, exists := c.cache.Get(key); exists {
 			c.cache.Delete(key)
 			found = true
 		}
 
-		// 删除 Hash 类型的所有字段
 		c.mu.Lock()
 		if fields, ok := c.hashIndex[key]; ok && len(fields) > 0 {
 			for field := range fields {
@@ -281,25 +270,22 @@ func (c *lightCache) Del(keys ...string) (int, error) {
 		}
 	}
 
-	return deleted, nil
+	return deleted
 }
 
-func (c *lightCache) Exists(key string) (bool, error) {
-	// 检查 String 类型
+func (c *lightCache) Exists(key string) bool {
 	if _, found := c.cache.Get(key); found {
-		return true, nil
+		return true
 	}
 
-	// 检查 Hash 类型（通过索引快速查找）
 	c.mu.RLock()
 	fields, ok := c.hashIndex[key]
 	c.mu.RUnlock()
 
 	if !ok || len(fields) == 0 {
-		return false, nil
+		return false
 	}
 
-	// 至少有一个索引条目，验证是否真正存在（可能已过期）
 	c.mu.RLock()
 	fieldList := make([]string, 0, len(fields))
 	for f := range fields {
@@ -310,30 +296,27 @@ func (c *lightCache) Exists(key string) (bool, error) {
 	for _, field := range fieldList {
 		cacheKey := c.hashKey(key, field)
 		if _, found := c.cache.Get(cacheKey); found {
-			return true, nil
+			return true
 		}
 	}
 
-	// 全部过期，清理索引
 	c.mu.Lock()
 	delete(c.hashIndex, key)
 	c.mu.Unlock()
 
-	return false, nil
+	return false
 }
 
-func (c *lightCache) Clear() error {
+func (c *lightCache) Clear() {
 	c.cache.Flush()
 	c.mu.Lock()
 	c.hashIndex = make(map[string]map[string]struct{})
 	c.mu.Unlock()
-	return nil
 }
 
-func (c *lightCache) Close() error {
+func (c *lightCache) Close() {
 	c.cache.Flush()
 	c.mu.Lock()
 	c.hashIndex = make(map[string]map[string]struct{})
 	c.mu.Unlock()
-	return nil
 }

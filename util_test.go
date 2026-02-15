@@ -2,11 +2,9 @@ package lightcache
 
 import (
 	"encoding/json"
-	"go-lightcache/common"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 // ==================== convertNumber ====================
@@ -111,9 +109,9 @@ func TestGetAs_DirectType(t *testing.T) {
 	defer c.Close()
 
 	c.Set("key", "hello")
-	result, err := GetAs[string](c, "key")
-	require.NoError(t, err)
-	assert.Equal(t, "hello", result)
+	result, ok := GetAs[string](c, "key")
+	assert.True(t, ok)
+	assert.Equal(t, "hello", *result)
 }
 
 func TestGetAs_IntType(t *testing.T) {
@@ -121,9 +119,9 @@ func TestGetAs_IntType(t *testing.T) {
 	defer c.Close()
 
 	c.Set("key", 42)
-	result, err := GetAs[int](c, "key")
-	require.NoError(t, err)
-	assert.Equal(t, 42, result)
+	result, ok := GetAs[int](c, "key")
+	assert.True(t, ok)
+	assert.Equal(t, 42, *result)
 }
 
 func TestGetAs_PointerType(t *testing.T) {
@@ -133,9 +131,9 @@ func TestGetAs_PointerType(t *testing.T) {
 	val := "hello"
 	c.Set("key", &val)
 
-	result, err := GetAs[string](c, "key")
-	require.NoError(t, err)
-	assert.Equal(t, "hello", result)
+	result, ok := GetAs[string](c, "key")
+	assert.True(t, ok)
+	assert.Equal(t, "hello", *result)
 }
 
 func TestGetAs_StructType(t *testing.T) {
@@ -150,9 +148,9 @@ func TestGetAs_StructType(t *testing.T) {
 	user := User{Name: "Alice", Age: 30}
 	c.Set("user", user)
 
-	result, err := GetAs[User](c, "user")
-	require.NoError(t, err)
-	assert.Equal(t, user, result)
+	result, ok := GetAs[User](c, "user")
+	assert.True(t, ok)
+	assert.Equal(t, user, *result)
 }
 
 func TestGetAs_StructPointerType(t *testing.T) {
@@ -167,9 +165,9 @@ func TestGetAs_StructPointerType(t *testing.T) {
 	user := &User{Name: "Bob", Age: 25}
 	c.Set("user", user)
 
-	result, err := GetAs[User](c, "user")
-	require.NoError(t, err)
-	assert.Equal(t, *user, result)
+	result, ok := GetAs[User](c, "user")
+	assert.True(t, ok)
+	assert.Equal(t, *user, *result)
 }
 
 func TestGetAs_JsonNumber(t *testing.T) {
@@ -178,9 +176,9 @@ func TestGetAs_JsonNumber(t *testing.T) {
 
 	c.Set("num", json.Number("42"))
 
-	result, err := GetAs[int](c, "num")
-	require.NoError(t, err)
-	assert.Equal(t, 42, result)
+	result, ok := GetAs[int](c, "num")
+	assert.True(t, ok)
+	assert.Equal(t, 42, *result)
 }
 
 func TestGetAs_Float64ToInt(t *testing.T) {
@@ -189,17 +187,18 @@ func TestGetAs_Float64ToInt(t *testing.T) {
 
 	c.Set("num", float64(42))
 
-	result, err := GetAs[int](c, "num")
-	require.NoError(t, err)
-	assert.Equal(t, 42, result)
+	result, ok := GetAs[int](c, "num")
+	assert.True(t, ok)
+	assert.Equal(t, 42, *result)
 }
 
 func TestGetAs_KeyNotFound(t *testing.T) {
 	c := NewDefault()
 	defer c.Close()
 
-	_, err := GetAs[string](c, "nonexistent")
-	assert.ErrorIs(t, err, common.ErrKeyNotFound)
+	result, ok := GetAs[string](c, "nonexistent")
+	assert.False(t, ok)
+	assert.Nil(t, result)
 }
 
 func TestGetAs_TypeMismatch(t *testing.T) {
@@ -208,8 +207,9 @@ func TestGetAs_TypeMismatch(t *testing.T) {
 
 	c.Set("key", "hello")
 
-	_, err := GetAs[int](c, "key")
-	assert.ErrorIs(t, err, common.ErrTypeAssertion)
+	result, ok := GetAs[int](c, "key")
+	assert.False(t, ok)
+	assert.Nil(t, result)
 }
 
 // ==================== HGetAs ====================
@@ -219,9 +219,9 @@ func TestHGetAs_DirectType(t *testing.T) {
 	defer c.Close()
 
 	c.HSet("hash", "field", "value")
-	result, err := HGetAs[string](c, "hash", "field")
-	require.NoError(t, err)
-	assert.Equal(t, "value", result)
+	result, ok := HGetAs[string](c, "hash", "field")
+	assert.True(t, ok)
+	assert.Equal(t, "value", *result)
 }
 
 func TestHGetAs_PointerType(t *testing.T) {
@@ -231,9 +231,9 @@ func TestHGetAs_PointerType(t *testing.T) {
 	val := "hello"
 	c.HSet("hash", "field", &val)
 
-	result, err := HGetAs[string](c, "hash", "field")
-	require.NoError(t, err)
-	assert.Equal(t, "hello", result)
+	result, ok := HGetAs[string](c, "hash", "field")
+	assert.True(t, ok)
+	assert.Equal(t, "hello", *result)
 }
 
 func TestHGetAs_JsonNumber(t *testing.T) {
@@ -242,17 +242,18 @@ func TestHGetAs_JsonNumber(t *testing.T) {
 
 	c.HSet("hash", "field", json.Number("99"))
 
-	result, err := HGetAs[int](c, "hash", "field")
-	require.NoError(t, err)
-	assert.Equal(t, 99, result)
+	result, ok := HGetAs[int](c, "hash", "field")
+	assert.True(t, ok)
+	assert.Equal(t, 99, *result)
 }
 
 func TestHGetAs_FieldNotFound(t *testing.T) {
 	c := NewDefault()
 	defer c.Close()
 
-	_, err := HGetAs[string](c, "hash", "nonexistent")
-	assert.ErrorIs(t, err, common.ErrFieldNotFound)
+	result, ok := HGetAs[string](c, "hash", "nonexistent")
+	assert.False(t, ok)
+	assert.Nil(t, result)
 }
 
 func TestHGetAs_TypeMismatch(t *testing.T) {
@@ -261,108 +262,7 @@ func TestHGetAs_TypeMismatch(t *testing.T) {
 
 	c.HSet("hash", "field", "not_a_number")
 
-	_, err := HGetAs[int](c, "hash", "field")
-	assert.ErrorIs(t, err, common.ErrTypeAssertion)
-}
-
-// ==================== 便捷函数 ====================
-
-func TestGetString(t *testing.T) {
-	c := NewDefault()
-	defer c.Close()
-
-	c.Set("key", "hello")
-	result, err := GetString(c, "key")
-	require.NoError(t, err)
-	assert.Equal(t, "hello", result)
-}
-
-func TestGetInt(t *testing.T) {
-	c := NewDefault()
-	defer c.Close()
-
-	c.Set("key", 42)
-	result, err := GetInt(c, "key")
-	require.NoError(t, err)
-	assert.Equal(t, 42, result)
-}
-
-func TestGetInt64(t *testing.T) {
-	c := NewDefault()
-	defer c.Close()
-
-	c.Set("key", int64(123456789))
-	result, err := GetInt64(c, "key")
-	require.NoError(t, err)
-	assert.Equal(t, int64(123456789), result)
-}
-
-func TestGetFloat64(t *testing.T) {
-	c := NewDefault()
-	defer c.Close()
-
-	c.Set("key", 3.14)
-	result, err := GetFloat64(c, "key")
-	require.NoError(t, err)
-	assert.InDelta(t, 3.14, result, 0.001)
-}
-
-func TestGetBool(t *testing.T) {
-	c := NewDefault()
-	defer c.Close()
-
-	c.Set("key", true)
-	result, err := GetBool(c, "key")
-	require.NoError(t, err)
-	assert.True(t, result)
-}
-
-func TestHGetString(t *testing.T) {
-	c := NewDefault()
-	defer c.Close()
-
-	c.HSet("hash", "field", "world")
-	result, err := HGetString(c, "hash", "field")
-	require.NoError(t, err)
-	assert.Equal(t, "world", result)
-}
-
-func TestHGetInt(t *testing.T) {
-	c := NewDefault()
-	defer c.Close()
-
-	c.HSet("hash", "field", 100)
-	result, err := HGetInt(c, "hash", "field")
-	require.NoError(t, err)
-	assert.Equal(t, 100, result)
-}
-
-func TestHGetInt64(t *testing.T) {
-	c := NewDefault()
-	defer c.Close()
-
-	c.HSet("hash", "field", int64(999))
-	result, err := HGetInt64(c, "hash", "field")
-	require.NoError(t, err)
-	assert.Equal(t, int64(999), result)
-}
-
-func TestHGetFloat64(t *testing.T) {
-	c := NewDefault()
-	defer c.Close()
-
-	c.HSet("hash", "field", 2.718)
-	result, err := HGetFloat64(c, "hash", "field")
-	require.NoError(t, err)
-	assert.InDelta(t, 2.718, result, 0.001)
-}
-
-func TestHGetBool(t *testing.T) {
-	c := NewDefault()
-	defer c.Close()
-
-	c.HSet("hash", "field", false)
-	result, err := HGetBool(c, "hash", "field")
-	require.NoError(t, err)
-	assert.False(t, result)
+	result, ok := HGetAs[int](c, "hash", "field")
+	assert.False(t, ok)
+	assert.Nil(t, result)
 }

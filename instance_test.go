@@ -28,11 +28,11 @@ func TestGetLightCache_IsUsable(t *testing.T) {
 	c := GetLightCache()
 	require.NotNil(t, c)
 
-	err := c.Set("test_key", "test_value")
-	require.NoError(t, err)
+	ok := c.Set("test_key", "test_value")
+	assert.True(t, ok)
 
-	val, err := c.Get("test_key")
-	require.NoError(t, err)
+	val, ok := c.Get("test_key")
+	assert.True(t, ok)
 	assert.Equal(t, "test_value", val)
 
 	Reset()
@@ -85,8 +85,8 @@ func TestReset_ClearsInstance(t *testing.T) {
 
 	c2 := GetLightCache()
 	// c2 should be a new instance, so old keys should not exist
-	_, err := c2.Get("key")
-	assert.ErrorIs(t, err, common.ErrKeyNotFound)
+	_, ok := c2.Get("key")
+	assert.False(t, ok)
 
 	Reset()
 }

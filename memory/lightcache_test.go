@@ -22,11 +22,11 @@ func TestSet_And_Get(t *testing.T) {
 	c := newTestCache()
 	defer c.Close()
 
-	err := c.Set("key1", "value1")
-	require.NoError(t, err)
+	ok := c.Set("key1", "value1")
+	assert.True(t, ok)
 
-	val, err := c.Get("key1")
-	require.NoError(t, err)
+	val, ok := c.Get("key1")
+	assert.True(t, ok)
 	assert.Equal(t, "value1", val)
 }
 
@@ -37,8 +37,8 @@ func TestSet_OverwriteExistingKey(t *testing.T) {
 	c.Set("key1", "old")
 	c.Set("key1", "new")
 
-	val, err := c.Get("key1")
-	require.NoError(t, err)
+	val, ok := c.Get("key1")
+	assert.True(t, ok)
 	assert.Equal(t, "new", val)
 }
 
@@ -46,8 +46,8 @@ func TestGet_KeyNotFound(t *testing.T) {
 	c := newTestCache()
 	defer c.Close()
 
-	_, err := c.Get("nonexistent")
-	assert.ErrorIs(t, err, common.ErrKeyNotFound)
+	_, ok := c.Get("nonexistent")
+	assert.False(t, ok)
 }
 
 func TestSetEx_WithExpiration(t *testing.T) {
@@ -57,28 +57,28 @@ func TestSetEx_WithExpiration(t *testing.T) {
 	})
 	defer c.Close()
 
-	err := c.SetEx("expire_key", "value", 1)
-	require.NoError(t, err)
+	ok := c.SetEx("expire_key", "value", 1*time.Second)
+	assert.True(t, ok)
 
-	val, err := c.Get("expire_key")
-	require.NoError(t, err)
+	val, ok := c.Get("expire_key")
+	assert.True(t, ok)
 	assert.Equal(t, "value", val)
 
 	time.Sleep(1500 * time.Millisecond)
 
-	_, err = c.Get("expire_key")
-	assert.ErrorIs(t, err, common.ErrKeyNotFound)
+	_, ok = c.Get("expire_key")
+	assert.False(t, ok)
 }
 
-func TestSetEx_ZeroSeconds_NoExpiration(t *testing.T) {
+func TestSetEx_ZeroDuration_NoExpiration(t *testing.T) {
 	c := newTestCache()
 	defer c.Close()
 
-	err := c.SetEx("key", "value", 0)
-	require.NoError(t, err)
+	ok := c.SetEx("key", "value", 0)
+	assert.True(t, ok)
 
-	val, err := c.Get("key")
-	require.NoError(t, err)
+	val, ok := c.Get("key")
+	assert.True(t, ok)
 	assert.Equal(t, "value", val)
 }
 
@@ -100,11 +100,11 @@ func TestSet_DifferentValueTypes(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		err := c.Set(tt.key, tt.value)
-		require.NoError(t, err)
+		ok := c.Set(tt.key, tt.value)
+		assert.True(t, ok)
 
-		val, err := c.Get(tt.key)
-		require.NoError(t, err)
+		val, ok := c.Get(tt.key)
+		assert.True(t, ok)
 		assert.Equal(t, tt.value, val, "key: %s", tt.key)
 	}
 }
@@ -115,11 +115,11 @@ func TestHSet_And_HGet(t *testing.T) {
 	c := newTestCache()
 	defer c.Close()
 
-	err := c.HSet("hash1", "field1", "value1")
-	require.NoError(t, err)
+	ok := c.HSet("hash1", "field1", "value1")
+	assert.True(t, ok)
 
-	val, err := c.HGet("hash1", "field1")
-	require.NoError(t, err)
+	val, ok := c.HGet("hash1", "field1")
+	assert.True(t, ok)
 	assert.Equal(t, "value1", val)
 }
 
@@ -127,8 +127,8 @@ func TestHGet_FieldNotFound(t *testing.T) {
 	c := newTestCache()
 	defer c.Close()
 
-	_, err := c.HGet("hash1", "nonexistent")
-	assert.ErrorIs(t, err, common.ErrFieldNotFound)
+	_, ok := c.HGet("hash1", "nonexistent")
+	assert.False(t, ok)
 }
 
 func TestHSet_OverwriteField(t *testing.T) {
@@ -138,8 +138,8 @@ func TestHSet_OverwriteField(t *testing.T) {
 	c.HSet("hash1", "field1", "old")
 	c.HSet("hash1", "field1", "new")
 
-	val, err := c.HGet("hash1", "field1")
-	require.NoError(t, err)
+	val, ok := c.HGet("hash1", "field1")
+	assert.True(t, ok)
 	assert.Equal(t, "new", val)
 }
 
@@ -150,28 +150,28 @@ func TestHSetEx_WithExpiration(t *testing.T) {
 	})
 	defer c.Close()
 
-	err := c.HSetEx("hash1", "field1", "value", 1)
-	require.NoError(t, err)
+	ok := c.HSetEx("hash1", "field1", "value", 1*time.Second)
+	assert.True(t, ok)
 
-	val, err := c.HGet("hash1", "field1")
-	require.NoError(t, err)
+	val, ok := c.HGet("hash1", "field1")
+	assert.True(t, ok)
 	assert.Equal(t, "value", val)
 
 	time.Sleep(1500 * time.Millisecond)
 
-	_, err = c.HGet("hash1", "field1")
-	assert.ErrorIs(t, err, common.ErrFieldNotFound)
+	_, ok = c.HGet("hash1", "field1")
+	assert.False(t, ok)
 }
 
-func TestHSetEx_ZeroSeconds(t *testing.T) {
+func TestHSetEx_ZeroDuration(t *testing.T) {
 	c := newTestCache()
 	defer c.Close()
 
-	err := c.HSetEx("hash1", "field1", "value", 0)
-	require.NoError(t, err)
+	ok := c.HSetEx("hash1", "field1", "value", 0)
+	assert.True(t, ok)
 
-	val, err := c.HGet("hash1", "field1")
-	require.NoError(t, err)
+	val, ok := c.HGet("hash1", "field1")
+	assert.True(t, ok)
 	assert.Equal(t, "value", val)
 }
 
@@ -183,8 +183,8 @@ func TestHGetAll(t *testing.T) {
 	c.HSet("hash1", "f2", "v2")
 	c.HSet("hash1", "f3", "v3")
 
-	result, err := c.HGetAll("hash1")
-	require.NoError(t, err)
+	result, ok := c.HGetAll("hash1")
+	assert.True(t, ok)
 	assert.Len(t, result, 3)
 	assert.Equal(t, "v1", result["f1"])
 	assert.Equal(t, "v2", result["f2"])
@@ -195,8 +195,8 @@ func TestHGetAll_KeyNotFound(t *testing.T) {
 	c := newTestCache()
 	defer c.Close()
 
-	_, err := c.HGetAll("nonexistent")
-	assert.ErrorIs(t, err, common.ErrKeyNotFound)
+	_, ok := c.HGetAll("nonexistent")
+	assert.False(t, ok)
 }
 
 func TestHGetAll_DoesNotIncludeOtherHash(t *testing.T) {
@@ -206,8 +206,8 @@ func TestHGetAll_DoesNotIncludeOtherHash(t *testing.T) {
 	c.HSet("hash1", "f1", "v1")
 	c.HSet("hash2", "f2", "v2")
 
-	result, err := c.HGetAll("hash1")
-	require.NoError(t, err)
+	result, ok := c.HGetAll("hash1")
+	assert.True(t, ok)
 	assert.Len(t, result, 1)
 	assert.Equal(t, "v1", result["f1"])
 }
@@ -220,15 +220,15 @@ func TestHDel(t *testing.T) {
 	c.HSet("hash1", "f2", "v2")
 	c.HSet("hash1", "f3", "v3")
 
-	deleted, err := c.HDel("hash1", "f1", "f2")
-	require.NoError(t, err)
+	deleted, ok := c.HDel("hash1", "f1", "f2")
+	assert.True(t, ok)
 	assert.Equal(t, 2, deleted)
 
-	_, err = c.HGet("hash1", "f1")
-	assert.ErrorIs(t, err, common.ErrFieldNotFound)
+	_, ok = c.HGet("hash1", "f1")
+	assert.False(t, ok)
 
-	val, err := c.HGet("hash1", "f3")
-	require.NoError(t, err)
+	val, ok := c.HGet("hash1", "f3")
+	assert.True(t, ok)
 	assert.Equal(t, "v3", val)
 }
 
@@ -238,8 +238,8 @@ func TestHDel_NonexistentField(t *testing.T) {
 
 	c.HSet("hash1", "f1", "v1")
 
-	deleted, err := c.HDel("hash1", "nonexistent")
-	require.NoError(t, err)
+	deleted, ok := c.HDel("hash1", "nonexistent")
+	assert.True(t, ok)
 	assert.Equal(t, 0, deleted)
 }
 
@@ -247,8 +247,8 @@ func TestHDel_EmptyFields(t *testing.T) {
 	c := newTestCache()
 	defer c.Close()
 
-	deleted, err := c.HDel("hash1")
-	require.NoError(t, err)
+	deleted, ok := c.HDel("hash1")
+	assert.True(t, ok)
 	assert.Equal(t, 0, deleted)
 }
 
@@ -258,13 +258,8 @@ func TestHExists(t *testing.T) {
 
 	c.HSet("hash1", "f1", "v1")
 
-	exists, err := c.HExists("hash1", "f1")
-	require.NoError(t, err)
-	assert.True(t, exists)
-
-	exists, err = c.HExists("hash1", "nonexistent")
-	require.NoError(t, err)
-	assert.False(t, exists)
+	assert.True(t, c.HExists("hash1", "f1"))
+	assert.False(t, c.HExists("hash1", "nonexistent"))
 }
 
 func TestHLen(t *testing.T) {
@@ -274,18 +269,14 @@ func TestHLen(t *testing.T) {
 	c.HSet("hash1", "f1", "v1")
 	c.HSet("hash1", "f2", "v2")
 
-	length, err := c.HLen("hash1")
-	require.NoError(t, err)
-	assert.Equal(t, 2, length)
+	assert.Equal(t, 2, c.HLen("hash1"))
 }
 
 func TestHLen_EmptyHash(t *testing.T) {
 	c := newTestCache()
 	defer c.Close()
 
-	length, err := c.HLen("nonexistent")
-	require.NoError(t, err)
-	assert.Equal(t, 0, length)
+	assert.Equal(t, 0, c.HLen("nonexistent"))
 }
 
 // ==================== 通用操作 ====================
@@ -297,15 +288,14 @@ func TestDel_StringKey(t *testing.T) {
 	c.Set("key1", "value1")
 	c.Set("key2", "value2")
 
-	deleted, err := c.Del("key1")
-	require.NoError(t, err)
+	deleted := c.Del("key1")
 	assert.Equal(t, 1, deleted)
 
-	_, err = c.Get("key1")
-	assert.ErrorIs(t, err, common.ErrKeyNotFound)
+	_, ok := c.Get("key1")
+	assert.False(t, ok)
 
-	val, err := c.Get("key2")
-	require.NoError(t, err)
+	val, ok := c.Get("key2")
+	assert.True(t, ok)
 	assert.Equal(t, "value2", val)
 }
 
@@ -316,15 +306,14 @@ func TestDel_HashKey(t *testing.T) {
 	c.HSet("hash1", "f1", "v1")
 	c.HSet("hash1", "f2", "v2")
 
-	deleted, err := c.Del("hash1")
-	require.NoError(t, err)
-	assert.Equal(t, 1, deleted) // hash key 也计入删除计数
+	deleted := c.Del("hash1")
+	assert.Equal(t, 1, deleted)
 
-	_, err = c.HGet("hash1", "f1")
-	assert.ErrorIs(t, err, common.ErrFieldNotFound)
+	_, ok := c.HGet("hash1", "f1")
+	assert.False(t, ok)
 
-	_, err = c.HGet("hash1", "f2")
-	assert.ErrorIs(t, err, common.ErrFieldNotFound)
+	_, ok = c.HGet("hash1", "f2")
+	assert.False(t, ok)
 }
 
 func TestDel_MultipleKeys(t *testing.T) {
@@ -335,8 +324,7 @@ func TestDel_MultipleKeys(t *testing.T) {
 	c.Set("k2", "v2")
 	c.Set("k3", "v3")
 
-	deleted, err := c.Del("k1", "k2", "nonexistent")
-	require.NoError(t, err)
+	deleted := c.Del("k1", "k2", "nonexistent")
 	assert.Equal(t, 2, deleted)
 }
 
@@ -344,8 +332,7 @@ func TestDel_NonexistentKey(t *testing.T) {
 	c := newTestCache()
 	defer c.Close()
 
-	deleted, err := c.Del("nonexistent")
-	require.NoError(t, err)
+	deleted := c.Del("nonexistent")
 	assert.Equal(t, 0, deleted)
 }
 
@@ -355,13 +342,8 @@ func TestExists_StringKey(t *testing.T) {
 
 	c.Set("key1", "value1")
 
-	exists, err := c.Exists("key1")
-	require.NoError(t, err)
-	assert.True(t, exists)
-
-	exists, err = c.Exists("nonexistent")
-	require.NoError(t, err)
-	assert.False(t, exists)
+	assert.True(t, c.Exists("key1"))
+	assert.False(t, c.Exists("nonexistent"))
 }
 
 func TestExists_HashKey(t *testing.T) {
@@ -370,9 +352,7 @@ func TestExists_HashKey(t *testing.T) {
 
 	c.HSet("hash1", "f1", "v1")
 
-	exists, err := c.Exists("hash1")
-	require.NoError(t, err)
-	assert.True(t, exists)
+	assert.True(t, c.Exists("hash1"))
 }
 
 func TestClear(t *testing.T) {
@@ -383,21 +363,19 @@ func TestClear(t *testing.T) {
 	c.Set("k2", "v2")
 	c.HSet("hash1", "f1", "v1")
 
-	err := c.Clear()
-	require.NoError(t, err)
+	c.Clear()
 
-	_, err = c.Get("k1")
-	assert.ErrorIs(t, err, common.ErrKeyNotFound)
-	_, err = c.Get("k2")
-	assert.ErrorIs(t, err, common.ErrKeyNotFound)
-	_, err = c.HGet("hash1", "f1")
-	assert.ErrorIs(t, err, common.ErrFieldNotFound)
+	_, ok := c.Get("k1")
+	assert.False(t, ok)
+	_, ok = c.Get("k2")
+	assert.False(t, ok)
+	_, ok = c.HGet("hash1", "f1")
+	assert.False(t, ok)
 }
 
 func TestClose(t *testing.T) {
 	c := newTestCache()
-	err := c.Close()
-	require.NoError(t, err)
+	c.Close()
 }
 
 // ==================== 构造函数 ====================
@@ -407,11 +385,11 @@ func TestNewDefault(t *testing.T) {
 	require.NotNil(t, c)
 	defer c.Close()
 
-	err := c.Set("test", "value")
-	require.NoError(t, err)
+	ok := c.Set("test", "value")
+	assert.True(t, ok)
 
-	val, err := c.Get("test")
-	require.NoError(t, err)
+	val, ok := c.Get("test")
+	assert.True(t, ok)
 	assert.Equal(t, "value", val)
 }
 
@@ -423,11 +401,11 @@ func TestNew_CustomConfig(t *testing.T) {
 	require.NotNil(t, c)
 	defer c.Close()
 
-	err := c.Set("test", "value")
-	require.NoError(t, err)
+	ok := c.Set("test", "value")
+	assert.True(t, ok)
 
-	val, err := c.Get("test")
-	require.NoError(t, err)
+	val, ok := c.Get("test")
+	assert.True(t, ok)
 	assert.Equal(t, "value", val)
 }
 
@@ -437,16 +415,15 @@ func TestHashKey_NoCollisionWithColon(t *testing.T) {
 	c := newTestCache()
 	defer c.Close()
 
-	// 旧实现用 ":" 分隔会导致 HSet("a:b", "c", ...) 和 HSet("a", "b:c", ...) 冲突
 	c.HSet("a:b", "c", "val1")
 	c.HSet("a", "b:c", "val2")
 
-	v1, err := c.HGet("a:b", "c")
-	require.NoError(t, err)
+	v1, ok := c.HGet("a:b", "c")
+	assert.True(t, ok)
 	assert.Equal(t, "val1", v1)
 
-	v2, err := c.HGet("a", "b:c")
-	require.NoError(t, err)
+	v2, ok := c.HGet("a", "b:c")
+	assert.True(t, ok)
 	assert.Equal(t, "val2", v2)
 }
 
@@ -456,16 +433,14 @@ func TestStringAndHash_Isolation(t *testing.T) {
 	c := newTestCache()
 	defer c.Close()
 
-	// 设置同名的 string key 和 hash key
 	c.Set("mykey", "string_value")
 	c.HSet("mykey", "field", "hash_value")
 
-	// 两者应该互不影响
-	sVal, err := c.Get("mykey")
-	require.NoError(t, err)
+	sVal, ok := c.Get("mykey")
+	assert.True(t, ok)
 	assert.Equal(t, "string_value", sVal)
 
-	hVal, err := c.HGet("mykey", "field")
-	require.NoError(t, err)
+	hVal, ok := c.HGet("mykey", "field")
+	assert.True(t, ok)
 	assert.Equal(t, "hash_value", hVal)
 }

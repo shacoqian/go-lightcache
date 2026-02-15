@@ -8,6 +8,7 @@ import (
 var (
 	instance cache.ICache
 	once     sync.Once
+	mu       sync.RWMutex
 )
 
 // Instance 获取全局单例 Cache 实例
@@ -17,15 +18,19 @@ func GetLightCache() cache.ICache {
 	once.Do(func() {
 		instance = NewDefault()
 	})
+	mu.RLock()
+	defer mu.RUnlock()
 	return instance
 }
 
 // SetLightCache 设置全局单例（用于测试或替换实现）
 //
-// 注意：此方法不是线程安全的，应该在程序初始化时调用
+// 注意：应该在程序初始化时调用，避免并发调用
 func SetLightCache(c cache.ICache) {
 	once.Do(func() {}) // 确保后续 GetLightCache 不会再覆盖
+	mu.Lock()
 	instance = c
+	mu.Unlock()
 }
 
 // Reset 重置全局单例（主要用于测试）
