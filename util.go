@@ -2,8 +2,9 @@ package lightcache
 
 import (
 	"encoding/json"
-	"go-lightcache/cache"
 	"reflect"
+
+	"github.com/shacoqian/go-lightcache/cache"
 )
 
 // convertNumber 尝试将 json.Number 或 float64 转换为目标类型 T

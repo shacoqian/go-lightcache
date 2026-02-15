@@ -1,4 +1,4 @@
-module go-lightcache
+module github.com/shacoqian/go-lightcache
 
 go 1.25.5
 

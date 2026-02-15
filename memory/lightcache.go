@@ -1,10 +1,11 @@
 package memory
 
 import (
-	"go-lightcache/cache"
-	"go-lightcache/common"
 	"sync"
 	"time"
+
+	"github.com/shacoqian/go-lightcache/cache"
+	"github.com/shacoqian/go-lightcache/common"
 
 	gocache "github.com/patrickmn/go-cache"
 )

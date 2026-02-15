@@ -1,8 +1,9 @@
 package lightcache
 
 import (
-	"go-lightcache/cache"
 	"sync"
+
+	"github.com/shacoqian/go-lightcache/cache"
 )
 
 var (

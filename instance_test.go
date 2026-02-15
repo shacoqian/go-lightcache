@@ -1,11 +1,12 @@
 package lightcache
 
 import (
-	"go-lightcache/cache"
-	"go-lightcache/common"
-	"go-lightcache/memory"
 	"testing"
 	"time"
+
+	"github.com/shacoqian/go-lightcache/cache"
+	"github.com/shacoqian/go-lightcache/common"
+	"github.com/shacoqian/go-lightcache/memory"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"

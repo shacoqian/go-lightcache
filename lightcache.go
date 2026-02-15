@@ -1,8 +1,8 @@
 package lightcache
 
 import (
-	"go-lightcache/cache"
-	"go-lightcache/memory"
+	"github.com/shacoqian/go-lightcache/cache"
+	"github.com/shacoqian/go-lightcache/memory"
 )
 
 func NewDefault() cache.ICache {

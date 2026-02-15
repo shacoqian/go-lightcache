@@ -1,9 +1,10 @@
 package memory
 
 import (
-	"go-lightcache/common"
 	"testing"
 	"time"
+
+	"github.com/shacoqian/go-lightcache/common"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
