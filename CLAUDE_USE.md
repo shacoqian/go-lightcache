@@ -9,7 +9,7 @@ Lightweight Go caching library supporting memory and Redis backends.
 Share one cache instance across the entire application.
 
 ```go
-import "go-lightcache"
+import "github.com/shacoqian/go-lightcache"
 
 // Get global singleton (auto-initialized)
 c := lightcache.GetLightCache()
@@ -27,10 +27,10 @@ Create independent cache instances. You can have multiple.
 
 ```go
 import (
-    "go-lightcache"
-    "go-lightcache/memory"
-    "go-lightcache/common"
-    lcredis "go-lightcache/redis"
+    "github.com/shacoqian/go-lightcache"
+    "github.com/shacoqian/go-lightcache/memory"
+    "github.com/shacoqian/go-lightcache/common"
+    lcredis "github.com/shacoqian/go-lightcache/redis"
 )
 
 // Default config
@@ -133,8 +133,8 @@ HGetAs[T](c ICache, key, field string) (*T, bool)
 
 ```go
 import (
-    "go-lightcache"
-    lcredis "go-lightcache/redis"
+    "github.com/shacoqian/go-lightcache"
+    lcredis "github.com/shacoqian/go-lightcache/redis"
     "github.com/redis/go-redis/v9"
 )
 
@@ -179,7 +179,7 @@ func main() {
 
 ```go
 type UserService struct {
-    cache cache.ICache
+    cache lightcache.ICache
 }
 
 func NewUserService() *UserService {
@@ -213,8 +213,8 @@ func (s *UserService) GetUser(userID int) (*User, error) {
 
 ```go
 type Application struct {
-    sessionCache cache.ICache
-    dataCache    cache.ICache
+    sessionCache lightcache.ICache
+    dataCache    lightcache.ICache
 }
 
 func NewApplication() *Application {
@@ -237,10 +237,9 @@ func NewApplication() *Application {
 
 ```go
 import (
-    "go-lightcache"           // Root package (singleton, type conversion)
-    "go-lightcache/cache"     // ICache interface
-    "go-lightcache/memory"    // Memory implementation
-    "go-lightcache/redis"     // Redis implementation
-    "go-lightcache/common"    // Config
+    "github.com/shacoqian/go-lightcache"           // Root package (singleton, type conversion, ICache)
+    "github.com/shacoqian/go-lightcache/memory"    // Memory implementation
+    "github.com/shacoqian/go-lightcache/redis"     // Redis implementation
+    "github.com/shacoqian/go-lightcache/common"    // Config
 )
 ```

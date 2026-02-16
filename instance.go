@@ -2,12 +2,10 @@ package lightcache
 
 import (
 	"sync"
-
-	"github.com/shacoqian/go-lightcache/cache"
 )
 
 var (
-	instance cache.ICache
+	instance ICache
 	once     sync.Once
 	mu       sync.RWMutex
 )
@@ -15,7 +13,7 @@ var (
 // Instance 获取全局单例 Cache 实例
 // 使用默认配置：默认过期时间 5 分钟，清理间隔 10 分钟
 // 默认使用内存缓存，可通过 SetInstance 替换为 Redis
-func GetLightCache() cache.ICache {
+func GetLightCache() ICache {
 	once.Do(func() {
 		instance = NewDefault()
 	})
@@ -27,7 +25,7 @@ func GetLightCache() cache.ICache {
 // SetLightCache 设置全局单例（用于测试或替换实现）
 //
 // 注意：应该在程序初始化时调用，避免并发调用
-func SetLightCache(c cache.ICache) {
+func SetLightCache(c ICache) {
 	once.Do(func() {}) // 确保后续 GetLightCache 不会再覆盖
 	mu.Lock()
 	instance = c

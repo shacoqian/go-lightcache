@@ -15,7 +15,7 @@
 
 **API：**
 ```go
-import "go-lightcache"
+import "github.com/shacoqian/go-lightcache"
 
 // 获取全局单例（首次调用自动初始化）
 c := lightcache.GetLightCache()
@@ -41,10 +41,10 @@ lightcache.Reset()
 **API：**
 ```go
 import (
-    "go-lightcache"
-    "go-lightcache/memory"
-    "go-lightcache/common"
-    lcredis "go-lightcache/redis"
+    "github.com/shacoqian/go-lightcache"
+    "github.com/shacoqian/go-lightcache/memory"
+    "github.com/shacoqian/go-lightcache/common"
+    lcredis "github.com/shacoqian/go-lightcache/redis"
 )
 
 // 使用默认配置创建内存缓存实例
@@ -141,10 +141,10 @@ func NewUserService() *UserService {
 ### 1. 使用全局单例（最常用）
 
 ```go
-import "go-lightcache"
+import "github.com/shacoqian/go-lightcache"
 
 // 获取默认内存缓存实例（自动初始化）
-
+c := lightcache.GetLightCache()
 
 // String 操作
 c.Set("name", "Alice")                              // bool
@@ -167,13 +167,13 @@ user, ok := lightcache.GetAs[User](c, "user:1")    // (*User, bool)
 
 ```go
 import (
-    "go-lightcache"
-    "go-lightcache/memory"
-    "go-lightcache/common"
+    "github.com/shacoqian/go-lightcache"
+    "github.com/shacoqian/go-lightcache/memory"
+    "github.com/shacoqian/go-lightcache/common"
 )
 
 // 方式 1：使用默认配置
-c := lightcache.NewDefault()  // 返回 cache.ICache
+c := lightcache.NewDefault()  // 返回 lightcache.ICache
 
 // 方式 2：使用自定义配置
 c := memory.New(common.Config{
@@ -275,7 +275,7 @@ HGetAs[T](c ICache, key, field string) (*T, bool)
 
 **类型转换规则（自动处理）：**
 1. 尝试指针类型断言：`value.(*T)`
-2. 尝直接类型断言：`value.(T)`
+2. 尝试直接类型断言：`value.(T)`
 3. 数字类型特殊处理：从 `json.Number` 或 `float64` 转换为 `int/uint/float` 系列
 4. 所有失败返回 `nil, false`
 
@@ -287,8 +287,8 @@ HGetAs[T](c ICache, key, field string) (*T, bool)
 
 ```go
 import (
-    "go-lightcache"
-    lcredis "go-lightcache/redis"
+    "github.com/shacoqian/go-lightcache"
+    lcredis "github.com/shacoqian/go-lightcache/redis"
     "github.com/redis/go-redis/v9"
 )
 
@@ -314,7 +314,8 @@ c.Set("key", "value")            // 数据存储在 Redis
 
 ```go
 import (
-    lcredis "go-lightcache/redis"
+    "github.com/shacoqian/go-lightcache"
+    lcredis "github.com/shacoqian/go-lightcache/redis"
     "github.com/redis/go-redis/v9"
 )
 
@@ -329,7 +330,7 @@ redisCache.Set("key", "value")
 val, ok := redisCache.Get("key")
 
 // 或者作为参数传递
-func processData(cache cache.ICache) {
+func processData(cache lightcache.ICache) {
     cache.Set("processed", true)
 }
 processData(redisCache)
@@ -345,7 +346,7 @@ processData(redisCache)
 import (
     "fmt"
     "time"
-    "go-lightcache"
+    "github.com/shacoqian/go-lightcache"
 )
 
 func main() {
@@ -382,13 +383,14 @@ func main() {
 
 ```go
 import (
-    "go-lightcache/memory"
-    "go-lightcache/common"
+    "github.com/shacoqian/go-lightcache"
+    "github.com/shacoqian/go-lightcache/memory"
+    "github.com/shacoqian/go-lightcache/common"
 )
 
 // UserService 用户服务，带独立缓存
 type UserService struct {
-    cache cache.ICache
+    cache lightcache.ICache
 }
 
 // NewUserService 创建用户服务（带专用缓存）
@@ -470,15 +472,16 @@ func storeUserSession(userID string) {
 
 ```go
 import (
-    "go-lightcache/memory"
-    "go-lightcache/common"
+    "github.com/shacoqian/go-lightcache"
+    "github.com/shacoqian/go-lightcache/memory"
+    "github.com/shacoqian/go-lightcache/common"
 )
 
 // 应用中使用多个独立的缓存实例
 type Application struct {
-    sessionCache cache.ICache  // 会话缓存（短期）
-    dataCache    cache.ICache  // 数据缓存（长期）
-    tempCache    cache.ICache  // 临时缓存（超短期）
+    sessionCache lightcache.ICache  // 会话缓存（短期）
+    dataCache    lightcache.ICache  // 数据缓存（长期）
+    tempCache    lightcache.ICache  // 临时缓存（超短期）
 }
 
 func NewApplication() *Application {
@@ -557,8 +560,8 @@ func batchOperations() {
 
 ```go
 import (
-    "go-lightcache"
-    lcredis "go-lightcache/redis"
+    "github.com/shacoqian/go-lightcache"
+    lcredis "github.com/shacoqian/go-lightcache/redis"
     "github.com/redis/go-redis/v9"
 )
 
@@ -622,12 +625,12 @@ func initRedisCache() {
 | 性能 | 最快（无网络开销） | 网络 RTT |
 | 持久化 | 无（进程内存） | 支持 |
 | 数据共享 | 单进程 | 多进程/多实例 |
-| Hash 键格式 | `h\x00key\x00field` | `h:key:field` |
+| Hash 键格式 | `h\x00key\x00field` | `h\x00key\x00field` |
 | 序列化 | 直接存储 Go 对象 | JSON 序列化 |
 
 ### 6. 切换后端注意
 - 数据不会自动迁移
-- Hash 键格式不兼容（内存用 `\x00`，Redis 用 `:`）
+- Hash 键格式一致（都使用 `h\x00key\x00field`）
 - 需要重新填充数据
 
 ---
@@ -740,8 +743,8 @@ func updateSessionField(sessionID, field string, value interface{}, ttl time.Dur
 ```go
 import (
     "testing"
-    "go-lightcache/memory"
-    "go-lightcache/common"
+    "github.com/shacoqian/go-lightcache/memory"
+    "github.com/shacoqian/go-lightcache/common"
 )
 
 func TestUserService(t *testing.T) {
@@ -843,11 +846,10 @@ func TestWithGlobalCache(t *testing.T) {
 
 ```go
 import (
-    "go-lightcache"                  // 根包（单例、类型转换）
-    "go-lightcache/cache"           // ICache 接口
-    "go-lightcache/memory"          // 内存实现
-    "go-lightcache/redis"           // Redis 实现
-    "go-lightcache/common"          // 配置和错误
+    "github.com/shacoqian/go-lightcache"           // 根包（单例、类型转换、ICache）
+    "github.com/shacoqian/go-lightcache/memory"    // 内存实现
+    "github.com/shacoqian/go-lightcache/redis"     // Redis 实现
+    "github.com/shacoqian/go-lightcache/common"    // 配置
 )
 ```
 

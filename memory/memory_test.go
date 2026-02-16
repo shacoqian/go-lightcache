@@ -14,7 +14,7 @@ func newTestCache() *lightCache {
 	return New(common.Config{
 		DefaultExpiration: 5 * time.Minute,
 		CleanupInterval:   10 * time.Minute,
-	}).(*lightCache)
+	})
 }
 
 // ==================== String 类型操作 ====================

@@ -4,7 +4,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/shacoqian/go-lightcache/cache"
 	"github.com/shacoqian/go-lightcache/common"
 
 	gocache "github.com/patrickmn/go-cache"
@@ -20,7 +19,7 @@ type lightCache struct {
 }
 
 // New 创建一个新的内存 Cache 实例
-func New(config common.Config) cache.ICache {
+func New(config common.Config) *lightCache {
 	return &lightCache{
 		cache:     gocache.New(config.DefaultExpiration, config.CleanupInterval),
 		hashIndex: make(map[string]map[string]struct{}),
@@ -28,7 +27,7 @@ func New(config common.Config) cache.ICache {
 }
 
 // NewDefault 使用默认配置创建实例
-func NewDefault() cache.ICache {
+func NewDefault() *lightCache {
 	return New(common.DefaultConfig())
 }
 

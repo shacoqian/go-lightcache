@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shacoqian/go-lightcache/cache"
-
 	"github.com/redis/go-redis/v9"
 )
 
@@ -32,7 +30,7 @@ type redisCache struct {
 }
 
 // New 创建一个新的 Redis Cache 实例
-func New(client *redis.Client) cache.ICache {
+func New(client *redis.Client) *redisCache {
 	return &redisCache{
 		client: client,
 		ctx:    context.Background(),
@@ -40,7 +38,7 @@ func New(client *redis.Client) cache.ICache {
 }
 
 // NewWithContext 创建一个带自定义 context 的 Redis Cache 实例
-func NewWithContext(client *redis.Client, ctx context.Context) cache.ICache {
+func NewWithContext(client *redis.Client, ctx context.Context) *redisCache {
 	return &redisCache{
 		client: client,
 		ctx:    ctx,
@@ -90,7 +88,7 @@ func (r *redisCache) Get(key string) (interface{}, bool) {
 
 // hashKey 生成 Hash 字段的独立 Redis key
 func (r *redisCache) hashKey(key, field string) string {
-	return fmt.Sprintf("h:%s:%s", key, field)
+	return "h\x00" + key + "\x00" + field
 }
 
 func (r *redisCache) HSet(key, field string, value interface{}) bool {
@@ -163,7 +161,7 @@ func (r *redisCache) HGetAll(key string) (map[string]interface{}, bool) {
 	}
 
 	result := make(map[string]interface{})
-	prefix := "h:" + key + ":"
+	prefix := "h\x00" + key + "\x00"
 
 	for _, fullKey := range keys {
 		field := strings.TrimPrefix(fullKey, prefix)
@@ -252,9 +250,11 @@ func (r *redisCache) Del(keys ...string) int {
 	totalDeleted := 0
 
 	for _, key := range keys {
+		found := false
+
 		// 删除 String key
-		if deleted, err := r.client.Del(r.ctx, key).Result(); err == nil {
-			totalDeleted += int(deleted)
+		if deleted, err := r.client.Del(r.ctx, key).Result(); err == nil && deleted > 0 {
+			found = true
 		}
 
 		// 删除 Hash 字段
@@ -267,8 +267,8 @@ func (r *redisCache) Del(keys ...string) int {
 			}
 
 			if len(hashKeys) > 0 {
-				if deleted, err := r.client.Del(r.ctx, hashKeys...).Result(); err == nil {
-					totalDeleted += int(deleted)
+				if deleted, err := r.client.Del(r.ctx, hashKeys...).Result(); err == nil && deleted > 0 {
+					found = true
 				}
 			}
 
@@ -276,6 +276,10 @@ func (r *redisCache) Del(keys ...string) int {
 			if cursor == 0 {
 				break
 			}
+		}
+
+		if found {
+			totalDeleted++
 		}
 	}
 

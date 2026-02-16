@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shacoqian/go-lightcache/cache"
 	"github.com/shacoqian/go-lightcache/common"
 	"github.com/shacoqian/go-lightcache/memory"
 
@@ -97,7 +96,7 @@ func TestNewDefault_ReturnsICache(t *testing.T) {
 	require.NotNil(t, c)
 
 	// 确认实现了 ICache 接口
-	var _ cache.ICache = c
+	var _ ICache = c
 
 	c.Close()
 }

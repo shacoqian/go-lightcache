@@ -1,10 +1,9 @@
 package lightcache
 
 import (
-	"github.com/shacoqian/go-lightcache/cache"
 	"github.com/shacoqian/go-lightcache/memory"
 )
 
-func NewDefault() cache.ICache {
+func NewDefault() ICache {
 	return memory.NewDefault()
 }

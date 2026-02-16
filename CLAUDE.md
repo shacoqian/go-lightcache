@@ -18,12 +18,12 @@ go-lightcache is a lightweight Go caching library with a unified `ICache` interf
 
 ### Installation
 ```bash
-go get go-lightcache
+go get github.com/shacoqian/go-lightcache
 ```
 
 ### Basic Usage - Global Singleton
 ```go
-import "go-lightcache"
+import "github.com/shacoqian/go-lightcache"
 
 // Get default memory cache instance (auto-initialized)
 c := lightcache.GetLightCache()
@@ -60,8 +60,8 @@ c.Clear()                                          // void
 ### Custom Configuration
 ```go
 import (
-    "go-lightcache/memory"
-    "go-lightcache/common"
+    "github.com/shacoqian/go-lightcache/memory"
+    "github.com/shacoqian/go-lightcache/common"
     "time"
 )
 
@@ -75,8 +75,8 @@ c := memory.New(common.Config{
 ### Using Redis Backend
 ```go
 import (
-    "go-lightcache"
-    lcredis "go-lightcache/redis"
+    "github.com/shacoqian/go-lightcache"
+    lcredis "github.com/shacoqian/go-lightcache/redis"
     "github.com/redis/go-redis/v9"
 )
 
@@ -123,14 +123,12 @@ HGetAs[T](c ICache, key, field string) (*T, bool)
 
 ```
 go-lightcache/
-├── cache/
-│   └── icache.go          # ICache interface (9 String/Hash methods + 4 common methods)
+├── icache.go              # ICache interface (9 String/Hash methods + 4 common methods)
 ├── common/
-│   ├── config.go          # Config struct (DefaultExpiration, CleanupInterval)
-│   └── errors.go          # Sentinel errors (ErrKeyNotFound, ErrFieldNotFound, ErrTypeAssertion)
+│   └── config.go          # Config struct (DefaultExpiration, CleanupInterval)
 ├── memory/
-│   ├── lightcache.go      # Memory implementation (patrickmn/go-cache + hashIndex)
-│   └── lightcache_test.go # Memory backend tests
+│   ├── memory.go          # Memory implementation (patrickmn/go-cache + hashIndex)
+│   └── memory_test.go     # Memory backend tests
 ├── redis/
 │   └── redis_cache.go     # Redis implementation (go-redis/v9 + JSON serialization)
 ├── lightcache.go          # Root package: NewDefault() → memory.NewDefault()
@@ -173,7 +171,7 @@ go-lightcache/
 
 ### 2. Hash Storage (Redis Backend)
 **Implementation:**
-- Hash fields stored as independent Redis keys: `"h:{key}:{field}"` (colon separator)
+- Hash fields stored as independent Redis keys: `"h\x00{key}\x00{field}"` (null byte separator)
 - Each field has its own TTL (native Redis per-key expiration)
 - Uses `SCAN` (not `KEYS *`) for pattern matching to avoid blocking
 
@@ -205,7 +203,7 @@ GetAs[T](c, key) / HGetAs[T](c, key, field):
 **Thread-Safety (Fixed 2026-02-15):**
 ```go
 var (
-    instance cache.ICache
+    instance ICache
     once     sync.Once
     mu       sync.RWMutex  // NEW: protects instance read/write
 )
@@ -255,19 +253,19 @@ go test ./memory/ -run TestHGetAll -v
 ## Common Modification Patterns
 
 ### Adding a New ICache Method
-1. Add method signature to `cache/icache.go` (ICache interface)
-2. Implement in `memory/lightcache.go`:
+1. Add method signature to `icache.go` (ICache interface)
+2. Implement in `memory/memory.go`:
    - For Hash operations, update `hashIndex` if needed
    - Use `c.hashKey(key, field)` for hash field keys
 3. Implement in `redis/redis_cache.go`:
    - Use `r.hashKey(key, field)` for hash fields
    - Remember to JSON-marshal/unmarshal values
-4. Add tests in `memory/lightcache_test.go`
+4. Add tests in `memory/memory_test.go`
 
 ### Adding a Convenience Type Getter
 ```go
 // In util.go:
-func GetString(c cache.ICache, key string) (string, bool) {
+func GetString(c ICache, key string) (string, bool) {
     result, ok := GetAs[string](c, key)
     if !ok || result == nil {
         return "", false
@@ -280,7 +278,7 @@ func TestGetString(t *testing.T) { ... }
 ```
 
 ### Modifying Hash Key Format
-**Memory backend** (`memory/lightcache.go`):
+**Memory backend** (`memory/memory.go`):
 ```go
 func (c *lightCache) hashKey(key, field string) string {
     return "h\x00" + key + "\x00" + field  // Uses \x00 separator
@@ -290,15 +288,15 @@ func (c *lightCache) hashKey(key, field string) string {
 **Redis backend** (`redis/redis_cache.go`):
 ```go
 func (r *redisCache) hashKey(key, field string) string {
-    return fmt.Sprintf("h:%s:%s", key, field)  // Uses : separator
+    return "h\x00" + key + "\x00" + field  // Uses \x00 separator
 }
 ```
-⚠️ These are independent—memory and Redis use different formats.
+✅ Memory and Redis currently use the same hash key format.
 
 ## Code Conventions
 
-- **Package names**: `lightcache` (root), `cache`, `common`, `memory`, `redis`
-- **Error handling**: Sentinel errors from `common/errors.go` (not used in ICache interface, but available for util functions)
+- **Package names**: `lightcache` (root), `common`, `memory`, `redis`
+- **Error handling**: ICache methods use bool return values (not `error`)
 - **Testing**: Use `testify/assert` or `testify/require`, co-locate test files (`_test.go`)
 - **Concurrency**: All ICache methods are thread-safe; always protect shared state with mutexes
 - **Return values**: ICache uses `bool` for success/failure (not `error`); util functions may return values with `bool` ok flag
@@ -306,7 +304,7 @@ func (r *redisCache) hashKey(key, field string) string {
 ## Recent Bug Fixes (2026-02-15)
 
 1. **instance.go - Data race fix**: Added `sync.RWMutex` to protect `instance` variable in `GetLightCache()` / `SetLightCache()`
-2. **redis_cache.go - Del() count fix**: Now correctly accumulates deleted count for both String keys and Hash fields (previously only returned String key deletion count)
+2. **redis_cache.go - Del() count fix**: Now correctly counts keys deleted for both String keys and Hash keys
 
 ## Performance Considerations
 

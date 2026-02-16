@@ -3,8 +3,6 @@ package lightcache
 import (
 	"encoding/json"
 	"reflect"
-
-	"github.com/shacoqian/go-lightcache/cache"
 )
 
 // convertNumber 尝试将 json.Number 或 float64 转换为目标类型 T
@@ -65,7 +63,7 @@ func convertNumber[T any](value interface{}) (T, bool) {
 //	if !ok {
 //	    // 键不存在或类型转换失败
 //	}
-func GetAs[T any](c cache.ICache, key string) (*T, bool) {
+func GetAs[T any](c ICache, key string) (*T, bool) {
 	value, ok := c.Get(key)
 	if !ok {
 		return nil, false
@@ -97,7 +95,7 @@ func GetAs[T any](c cache.ICache, key string) (*T, bool) {
 //	if !ok {
 //	    // 字段不存在或类型转换失败
 //	}
-func HGetAs[T any](c cache.ICache, key, field string) (*T, bool) {
+func HGetAs[T any](c ICache, key, field string) (*T, bool) {
 	value, ok := c.HGet(key, field)
 	if !ok {
 		return nil, false
